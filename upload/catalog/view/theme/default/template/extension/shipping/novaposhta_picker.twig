@@ -1,0 +1,29 @@
+<link rel="stylesheet" href="{{ style }}" />
+<div class="np-picker" id="np-picker"
+     data-url-cities="{{ url_cities }}"
+     data-url-warehouses="{{ url_warehouses }}"
+     data-url-select="{{ url_select }}"
+     data-city-ref="{{ city_ref }}"
+     data-warehouse-ref="{{ warehouse_ref }}"
+     data-text-loading="{{ text_loading }}"
+     data-text-not-found="{{ text_not_found }}"
+     data-text-choose-city="{{ text_choose_city_first }}"
+     data-text-saved="{{ text_saved }}">
+  <div class="np-picker__row">
+    <label class="np-picker__label" for="np-city">{{ text_city }}</label>
+    <div class="np-picker__ac">
+      <input type="text" id="np-city" class="form-control np-picker__city" value="{{ city_name }}" placeholder="{{ text_city_placeholder }}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="np-city-list" />
+      <ul class="np-picker__list" id="np-city-list" role="listbox" hidden></ul>
+    </div>
+  </div>
+  <div class="np-picker__row">
+    <label class="np-picker__label" for="np-warehouse">{{ text_warehouse }}</label>
+    <input type="text" id="np-warehouse-filter" class="form-control np-picker__filter" placeholder="{{ text_warehouse_filter }}" autocomplete="off" disabled hidden />
+    <select id="np-warehouse" class="form-control np-picker__wh" size="1" disabled>
+      <option value="">{{ text_choose_city_first }}</option>
+    </select>
+  </div>
+  <p class="np-picker__status" id="np-status" aria-live="polite"></p>
+  {% if demo %}<p class="np-picker__demo">{{ text_demo }}</p>{% endif %}
+</div>
+<script src="{{ script }}"></script>

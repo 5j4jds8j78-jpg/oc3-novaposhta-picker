@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<modification>
+  <name>Nova Poshta warehouse picker</name>
+  <code>novaposhta_picker</code>
+  <version>1.0.0</version>
+  <author>Demo project</author>
+  <link></link>
+
+  <!-- 1. Checkout controller: render the picker, validate and apply the chosen warehouse -->
+  <file path="catalog/controller/checkout/shipping_method.php">
+    <operation error="abort">
+      <search><![CDATA[$this->response->setOutput($this->load->view('checkout/shipping_method', $data));]]></search>
+      <add position="before"><![CDATA[
+		// novaposhta_picker: city / warehouse selector under the Nova Poshta radio button
+		$data['novaposhta_picker'] = $this->config->get('shipping_novaposhta_status') ? $this->load->controller('extension/shipping/novaposhta/picker') : '';
+]]></add>
+    </operation>
+    <operation error="abort">
+      <search index="0"><![CDATA[if (!$json) {]]></search>
+      <add position="before"><![CDATA[
+		// novaposhta_picker: a warehouse must be chosen before the customer can continue
+		if (!$json && isset($shipping[0]) && $shipping[0] == 'novaposhta') {
+			$novaposhta_error = $this->load->controller('extension/shipping/novaposhta/validateSelection');
+
+			if ($novaposhta_error) {
+				$json['error']['warning'] = $novaposhta_error;
+			}
+		}
+]]></add>
+    </operation>
+    <operation error="abort">
+      <search><![CDATA[$this->session->data['shipping_method'] = $this->session->data['shipping_methods'][$shipping[0]]['quote'][$shipping[1]];]]></search>
+      <add position="after"><![CDATA[
+			// novaposhta_picker: put city + warehouse into the method title and recalculate the cost
+			if ($shipping[0] == 'novaposhta') {
+				$this->load->controller('extension/shipping/novaposhta/applySelection');
+			}
+]]></add>
+    </operation>
+  </file>
+
+  <!-- 2. Checkout template (any theme that keeps the stock shipping_method.twig structure) -->
+  <file path="catalog/view/theme/*/template/checkout/shipping_method.twig">
+    <operation error="skip">
+      <search><![CDATA[{{ quote.title }} - {{ quote.text }}</label>]]></search>
+      <add position="after"><![CDATA[    {% if quote.code starts with 'novaposhta.' %}{{ novaposhta_picker }}{% endif %}]]></add>
+    </operation>
+  </file>
+</modification>

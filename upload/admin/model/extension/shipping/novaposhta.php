@@ -20,9 +20,13 @@ class ModelExtensionShippingNovaposhta extends Model {
 
 		$this->model_setting_event->deleteEventByCode(self::EVENT_CODE);
 		$this->model_setting_event->deleteEventByCode(self::EVENT_CODE . '_success');
+		$this->model_setting_event->deleteEventByCode(self::EVENT_CODE . '_confirm');
+		$this->model_setting_event->deleteEventByCode(self::EVENT_CODE . '_history');
 
 		$this->model_setting_event->addEvent(self::EVENT_CODE, 'catalog/model/checkout/order/addOrder/after', 'extension/shipping/novaposhta/eventAddOrderAfter');
 		$this->model_setting_event->addEvent(self::EVENT_CODE . '_success', 'catalog/controller/checkout/success/before', 'extension/shipping/novaposhta/eventCheckoutSuccess');
+		$this->model_setting_event->addEvent(self::EVENT_CODE . '_confirm', 'catalog/controller/checkout/confirm/before', 'extension/shipping/novaposhta/eventConfirmBefore');
+		$this->model_setting_event->addEvent(self::EVENT_CODE . '_history', 'catalog/model/checkout/order/addOrderHistory/before', 'extension/shipping/novaposhta/eventAddOrderHistoryBefore');
 	}
 
 	public function uninstall() {
@@ -30,6 +34,8 @@ class ModelExtensionShippingNovaposhta extends Model {
 
 		$this->model_setting_event->deleteEventByCode(self::EVENT_CODE);
 		$this->model_setting_event->deleteEventByCode(self::EVENT_CODE . '_success');
+		$this->model_setting_event->deleteEventByCode(self::EVENT_CODE . '_confirm');
+		$this->model_setting_event->deleteEventByCode(self::EVENT_CODE . '_history');
 
 		// Order <-> warehouse links are kept on purpose: uninstalling a shipping method
 		// should not erase delivery data of existing orders.

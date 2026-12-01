@@ -31,6 +31,9 @@ class ControllerExtensionShippingNovaposhta extends Controller {
 		if (($this->request->server['REQUEST_METHOD'] == 'POST') && $this->validate()) {
 			$this->model_setting_setting->editSetting('shipping_novaposhta', $this->request->post);
 
+			// Idempotent: (re)creates the table and events, so an upgrade only needs "Save" here, not reinstall
+			$this->model_extension_shipping_novaposhta->install();
+
 			$this->session->data['success'] = $this->language->get('text_success');
 
 			$this->response->redirect($this->url->link('marketplace/extension', 'user_token=' . $this->session->data['user_token'] . '&type=shipping', true));
@@ -131,12 +134,15 @@ class ControllerExtensionShippingNovaposhta extends Controller {
 	public function city() {
 		$json = array();
 
-		if ($this->user->hasPermission('access', 'extension/shipping/novaposhta') && isset($this->request->get['q']) && mb_strlen($this->request->get['q'], 'UTF-8') >= 2) {
-			$key = isset($this->request->get['api_key']) ? trim($this->request->get['api_key']) : (string)$this->config->get('shipping_novaposhta_api_key');
+		// POST, so the API key typed in the form never lands in access logs
+		$q = isset($this->request->post['q']) ? trim((string)$this->request->post['q']) : '';
+
+		if ($this->user->hasPermission('access', 'extension/shipping/novaposhta') && mb_strlen($q, 'UTF-8') >= 2 && mb_strlen($q, 'UTF-8') <= 40) {
+			$key = isset($this->request->post['api_key']) ? trim((string)$this->request->post['api_key']) : (string)$this->config->get('shipping_novaposhta_api_key');
 
 			$client = new \Novaposhta\Client($key, $key === '');
 
-			foreach ($client->searchCities($this->request->get['q'], 10) as $city) {
+			foreach ($client->searchCities($q, 10) as $city) {
 				$json[] = array('ref' => $city['ref'], 'name' => $city['name'] . ($city['area'] ? ' (' . $city['area'] . ')' : ''));
 			}
 		}

@@ -166,8 +166,9 @@
                     <tr>
                       <td class="text-right"><a href="{{ order.href }}">#{{ order.order_id }}</a></td>
                       <td class="text-left">{{ order.customer }}<br /><small class="text-muted">{{ order.telephone }}</small></td>
-                      <td class="text-left">{{ order.city }}</td>
-                      <td class="text-left">{{ order.warehouse }}</td>
+                      {# city / warehouse are raw API strings and are escaped here; OpenCart stores the other values already escaped #}
+                      <td class="text-left">{{ order.city|e }}</td>
+                      <td class="text-left">{{ order.warehouse|e }}</td>
                       <td class="text-left">{{ order.status }}</td>
                       <td class="text-right">{{ order.total }}</td>
                       <td class="text-left">{{ order.date }}</td>
@@ -207,9 +208,9 @@
   // Sender city: OpenCart 3 admin autocomplete plugin (common.js)
   $('#input-sender-city').autocomplete({
     source: function (request, response) {
-      $.getJSON('{{ url_city }}', {q: request, api_key: $('#input-api-key').val()}, function (json) {
+      $.post('{{ url_city }}', {q: request, api_key: $('#input-api-key').val()}, function (json) {
         response($.map(json, function (item) { return {label: item.name, value: item.ref}; }));
-      });
+      }, 'json');
     },
     select: function (item) {
       $('#input-sender-city').val(item.label);

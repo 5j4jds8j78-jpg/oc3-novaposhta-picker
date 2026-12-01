@@ -3,25 +3,30 @@
      data-url-cities="{{ url_cities }}"
      data-url-warehouses="{{ url_warehouses }}"
      data-url-select="{{ url_select }}"
-     data-city-ref="{{ city_ref }}"
-     data-warehouse-ref="{{ warehouse_ref }}"
-     data-text-loading="{{ text_loading }}"
-     data-text-not-found="{{ text_not_found }}"
-     data-text-choose-city="{{ text_choose_city_first }}"
-     data-text-saved="{{ text_saved }}">
+     data-city-ref="{{ city_ref|e }}"
+     data-warehouse-ref="{{ warehouse_ref|e }}"
+     data-text-loading="{{ text_loading|e }}"
+     data-text-not-found="{{ text_not_found|e }}"
+     data-text-choose-city="{{ text_choose_city_first|e }}"
+     data-text-saved="{{ text_saved|e }}"
+     data-text-area="{{ text_area|e }}"
+     data-text-count="{{ text_count|e }}"
+     data-text-partial="{{ text_partial|e }}"
+     data-text-error="{{ error_request|e }}">
   <div class="np-picker__row">
-    <label class="np-picker__label" for="np-city">{{ text_city }}</label>
+    <label class="np-picker__label" for="np-city">{{ entry_city }}</label>
     <div class="np-picker__ac">
-      <input type="text" id="np-city" class="form-control np-picker__city" value="{{ city_name }}" placeholder="{{ text_city_placeholder }}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="np-city-list" />
+      <input type="text" id="np-city" class="form-control np-picker__city" value="{{ city_name|e }}" placeholder="{{ text_city_placeholder|e }}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="np-city-list" />
       <ul class="np-picker__list" id="np-city-list" role="listbox" hidden></ul>
     </div>
   </div>
   <div class="np-picker__row">
-    <label class="np-picker__label" for="np-warehouse">{{ text_warehouse }}</label>
-    <input type="text" id="np-warehouse-filter" class="form-control np-picker__filter" placeholder="{{ text_warehouse_filter }}" autocomplete="off" disabled hidden />
+    <label class="np-picker__label" for="np-warehouse">{{ entry_warehouse }}</label>
+    <input type="text" id="np-warehouse-filter" class="form-control np-picker__filter" placeholder="{{ text_warehouse_filter|e }}" autocomplete="off" disabled hidden />
     <select id="np-warehouse" class="form-control np-picker__wh" size="1" disabled>
       <option value="">{{ text_choose_city_first }}</option>
     </select>
+    <p class="np-picker__hint" id="np-hint" hidden></p>
   </div>
   <p class="np-picker__status" id="np-status" aria-live="polite"></p>
   {% if demo %}<p class="np-picker__demo">{{ text_demo }}</p>{% endif %}

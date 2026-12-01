@@ -2,12 +2,18 @@
 <modification>
   <name>Nova Poshta warehouse picker</name>
   <code>novaposhta_picker</code>
-  <version>1.0.0</version>
-  <author>Demo project</author>
-  <link></link>
+  <version>1.1.0</version>
+  <author>Eduard Tsapenko (demo project)</author>
 
   <!-- 1. Checkout controller: render the picker, validate and apply the chosen warehouse -->
   <file path="catalog/controller/checkout/shipping_method.php">
+    <operation error="abort">
+      <search><![CDATA[public function index() {]]></search>
+      <add position="after"><![CDATA[
+		// novaposhta_picker: the method is offered only where the picker is rendered (stock checkout)
+		$this->session->data['novaposhta_stock_checkout'] = true;
+]]></add>
+    </operation>
     <operation error="abort">
       <search><![CDATA[$this->response->setOutput($this->load->view('checkout/shipping_method', $data));]]></search>
       <add position="before"><![CDATA[

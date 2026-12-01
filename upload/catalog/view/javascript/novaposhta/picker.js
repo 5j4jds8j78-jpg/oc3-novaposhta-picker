@@ -20,17 +20,29 @@
 	var $filter = $root.find('#np-warehouse-filter');
 	var $wh = $root.find('#np-warehouse');
 	var $status = $root.find('#np-status');
+	var $hint = $root.find('#np-hint');
 	var d = root.dataset;
 
 	var cityRef = d.cityRef || '';
 	var cityName = $city.val();
 	var warehouses = [];
+	var complete = true;
 	var timer = null;
+	var whTimer = null;
+	var xhrWh = null;
 	var xhrCities = null;
 	var active = -1;
 
 	function status(text, isError) {
 		$status.text(text || '').toggleClass('is-error', !!isError);
+	}
+
+	function fmt(tpl) {
+		var args = Array.prototype.slice.call(arguments, 1);
+
+		return String(tpl).replace(/%s/g, function () {
+			return args.length ? args.shift() : '';
+		});
 	}
 
 	function escapeHtml(s) {
@@ -69,7 +81,7 @@
 			$('<li role="option" class="np-picker__item"></li>')
 				.attr('data-ref', c.ref)
 				.attr('data-name', c.name)
-				.html('<b>' + escapeHtml(c.name) + '</b><span>' + escapeHtml(c.area ? c.area + ' обл.' : '') + '</span>')
+				.html('<b>' + escapeHtml(c.name) + '</b><span>' + escapeHtml(c.area ? fmt(d.textArea, c.area) : '') + '</span>')
 				.appendTo($list);
 		});
 
@@ -86,12 +98,12 @@
 
 		xhrCities = $.getJSON(d.urlCities, {q: q})
 			.done(function (json) {
-				status('');
+				status(json.error || '', !!json.error);
 				renderCities(json.cities || []);
 			})
 			.fail(function (xhr, s) {
 				if (s !== 'abort') {
-					status(d.textNotFound, true);
+					status(d.textError, true);
 				}
 			});
 	}
@@ -151,7 +163,8 @@
 	/* ---------- warehouses ---------- */
 
 	function renderWarehouses(filter) {
-		var f = $.trim(filter || '').toLowerCase();
+		// for incomplete (big city) lists the server already filtered by the query
+		var f = complete ? $.trim(filter || '').toLowerCase() : '';
 		var selected = $wh.val() || d.warehouseRef;
 		var html = '';
 		var shown = 0;
@@ -165,34 +178,76 @@
 			html += '<option value="' + escapeHtml(w.ref) + '"' + (w.ref === selected ? ' selected' : '') + '>' + escapeHtml(w.name) + '</option>';
 		});
 
-		$wh.html('<option value="">' + escapeHtml(shown ? '— ' + shown + ' —' : d.textNotFound) + '</option>' + html);
+		$wh.html('<option value="">' + escapeHtml(shown ? fmt(d.textCount, shown) : d.textNotFound) + '</option>' + html);
 	}
 
-	function loadWarehouses(preselect) {
-		$wh.prop('disabled', true).html('<option value="">' + escapeHtml(d.textLoading) + '</option>');
-		$filter.prop('disabled', true).prop('hidden', true).val('');
+	function showHint(json) {
+		if (complete) {
+			$hint.attr('hidden', true).text('');
+		} else {
+			$hint.removeAttr('hidden').text(fmt(d.textPartial, warehouses.length, json.total || ''));
+		}
+	}
+
+	// q = '' loads the city list; for big cities (complete = false) q is sent to the server search
+	function loadWarehouses(preselect, q) {
+		if (xhrWh) {
+			xhrWh.abort();
+		}
+
+		if (!q) {
+			$wh.prop('disabled', true).html('<option value="">' + escapeHtml(d.textLoading) + '</option>');
+			$filter.prop('disabled', true).prop('hidden', true).val('');
+		}
+
 		status('');
 
-		$.getJSON(d.urlWarehouses, {city_ref: cityRef})
+		xhrWh = $.getJSON(d.urlWarehouses, {city_ref: cityRef, q: q || ''})
 			.done(function (json) {
+				if (json.error) {
+					status(json.error, true);
+
+					return;
+				}
+
 				warehouses = json.warehouses || [];
-				d.warehouseRef = preselect || '';
-				renderWarehouses('');
+
+				if (!q) {
+					complete = json.complete !== false;
+					d.warehouseRef = preselect || '';
+				}
+
+				renderWarehouses(complete ? $filter.val() : '');
+				showHint(json);
 				$wh.prop('disabled', !warehouses.length);
-				// the text filter only makes sense for big cities
-				$filter.prop('disabled', false).prop('hidden', warehouses.length < 8);
+				// the text filter: client-side for normal cities, server search for big ones
+				$filter.prop('disabled', false).prop('hidden', complete && warehouses.length < 8 && !q);
 
 				if (!warehouses.length) {
 					status(d.textNotFound, true);
 				}
 			})
-			.fail(function () {
-				status(d.textNotFound, true);
+			.fail(function (xhr, s) {
+				if (s !== 'abort') {
+					status(d.textError, true);
+				}
 			});
 	}
 
 	$filter.on('input', function () {
-		renderWarehouses($filter.val());
+		var q = $.trim($filter.val());
+
+		if (complete) {
+			renderWarehouses(q);
+
+			return;
+		}
+
+		clearTimeout(whTimer);
+
+		whTimer = setTimeout(function () {
+			loadWarehouses('', q);
+		}, 400);
 	});
 
 	$wh.on('change', function () {
@@ -204,7 +259,7 @@
 
 		status(d.textLoading);
 
-		$.post(d.urlSelect, {city_ref: cityRef, city_name: cityName, warehouse_ref: ref}, null, 'json')
+		$.post(d.urlSelect, {city_ref: cityRef, warehouse_ref: ref}, null, 'json')
 			.done(function (json) {
 				if (json.error) {
 					status(json.error, true);
@@ -216,7 +271,7 @@
 				}
 			})
 			.fail(function () {
-				status(d.textNotFound, true);
+				status(d.textError, true);
 			});
 	});
 

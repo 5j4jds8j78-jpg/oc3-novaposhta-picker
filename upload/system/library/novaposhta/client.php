@@ -22,6 +22,9 @@ class Client {
 	private $demo;
 	private $timeout;
 	private $last_error = '';
+	private $last_info = array();
+	private $last_total = 0;
+	private $last_complete = true;
 
 	/**
 	 * @param string $api_key  API key from the Nova Poshta business cabinet
@@ -40,6 +43,20 @@ class Client {
 
 	public function getLastError() {
 		return $this->last_error;
+	}
+
+	/**
+	 * Total number of warehouses reported by the API for the last getWarehouses() call.
+	 */
+	public function getLastTotal() {
+		return $this->last_total;
+	}
+
+	/**
+	 * false when the API has more warehouses than were returned (big cities): use search instead.
+	 */
+	public function isLastComplete() {
+		return $this->last_complete;
 	}
 
 	/**
@@ -77,12 +94,16 @@ class Client {
 	}
 
 	/**
-	 * Warehouses (branches + parcel lockers) of a city.
+	 * Warehouses (branches + parcel lockers) of a city: ONE page per warehouse type, never a long paging loop.
+	 * For big cities the list is incomplete (see isLastComplete()) and the caller should search with $search.
 	 *
 	 * @param array $types  optional TypeOfWarehouseRef filter (e.g. self::$branch_types)
-	 * @return array list of ['ref', 'name', 'number', 'postomat']
+	 * @return array|false list of ['ref', 'name', 'number', 'postomat'], false on API error
 	 */
 	public function getWarehouses($city_ref, $search = '', $limit = 500, array $types = array()) {
+		$this->last_total = 0;
+		$this->last_complete = true;
+
 		if ($this->demo) {
 			$list = DemoData::getWarehouses($city_ref, $search);
 
@@ -92,16 +113,18 @@ class Client {
 				}));
 			}
 
+			$this->last_total = count($list);
+
 			return $list;
 		}
 
 		$data = array();
 
-		// One request set per warehouse type, or one without a type filter
 		foreach ($types ? $types : array('') as $type) {
 			$props = array(
 				'CityRef'  => (string)$city_ref,
 				'Limit'    => (string)(int)$limit,
+				'Page'     => '1',
 				'Language' => 'UA'
 			);
 
@@ -113,36 +136,37 @@ class Client {
 				$props['FindByString'] = (string)$search;
 			}
 
-			// Big cities have thousands of branches and parcel lockers: read page by page
-			for ($page = 1; $page <= 10; $page++) {
-				$props['Page'] = (string)$page;
+			$chunk = $this->call('Address', 'getWarehouses', $props);
 
-				$chunk = $this->call('Address', 'getWarehouses', $props);
+			if (!is_array($chunk)) {
+				return false;
+			}
 
-				if (!is_array($chunk)) {
-					if (!$data) {
-						return array();
-					}
+			$data = array_merge($data, $chunk);
 
-					break;
-				}
+			$total = isset($this->last_info['totalCount']) ? (int)$this->last_info['totalCount'] : count($chunk);
 
-				$data = array_merge($data, $chunk);
+			$this->last_total += max($total, count($chunk));
 
-				if (count($chunk) < (int)$limit) {
-					break;
-				}
+			if ($total > count($chunk)) {
+				$this->last_complete = false;
 			}
 		}
 
 		$warehouses = array();
 
 		foreach ($data as $row) {
+			if (!isset($row['Ref'], $row['Description'])) {
+				continue;
+			}
+
+			$type = isset($row['TypeOfWarehouse']) ? $row['TypeOfWarehouse'] : '';
+
 			$warehouses[] = array(
 				'ref'      => $row['Ref'],
 				'name'     => $row['Description'],
 				'number'   => isset($row['Number']) ? (int)$row['Number'] : 0,
-				'postomat' => in_array($row['TypeOfWarehouse'], array(self::TYPE_POSTOMAT, self::TYPE_POSTOMAT_PB), true)
+				'postomat' => in_array($type, array(self::TYPE_POSTOMAT, self::TYPE_POSTOMAT_PB), true)
 			);
 		}
 
@@ -151,6 +175,49 @@ class Client {
 		});
 
 		return $warehouses;
+	}
+
+	/**
+	 * One warehouse by its ref, only if it belongs to the given city (used to validate the customer's choice).
+	 *
+	 * @return array|null|false warehouse, null if not found, false on API error
+	 */
+	public function getWarehouseByRef($city_ref, $warehouse_ref) {
+		if ($this->demo) {
+			foreach (DemoData::getWarehouses($city_ref) as $w) {
+				if ($w['ref'] === $warehouse_ref) {
+					return $w;
+				}
+			}
+
+			return null;
+		}
+
+		$data = $this->call('Address', 'getWarehouses', array(
+			'CityRef' => (string)$city_ref,
+			'Ref'     => (string)$warehouse_ref,
+			'Limit'   => '1',
+			'Page'    => '1'
+		));
+
+		if (!is_array($data)) {
+			return false;
+		}
+
+		foreach ($data as $row) {
+			if (isset($row['Ref'], $row['Description']) && $row['Ref'] === $warehouse_ref) {
+				$type = isset($row['TypeOfWarehouse']) ? $row['TypeOfWarehouse'] : '';
+
+				return array(
+					'ref'      => $row['Ref'],
+					'name'     => $row['Description'],
+					'number'   => isset($row['Number']) ? (int)$row['Number'] : 0,
+					'postomat' => in_array($type, array(self::TYPE_POSTOMAT, self::TYPE_POSTOMAT_PB), true)
+				);
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -200,6 +267,7 @@ class Client {
 	 */
 	public function call($model, $method, array $props) {
 		$this->last_error = '';
+		$this->last_info = array();
 
 		if (!function_exists('curl_init')) {
 			$this->last_error = 'cURL extension is not available';
@@ -230,7 +298,9 @@ class Client {
 		$error = curl_error($ch);
 		$status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-		curl_close($ch);
+		if (PHP_VERSION_ID < 80000) {
+			curl_close($ch); // no-op since PHP 8.0, deprecated in 8.5
+		}
 
 		if ($errno) {
 			$this->last_error = 'cURL: ' . $error;
@@ -257,6 +327,8 @@ class Client {
 
 			return false;
 		}
+
+		$this->last_info = isset($json['info']) && is_array($json['info']) ? $json['info'] : array();
 
 		return isset($json['data']) ? $json['data'] : array();
 	}

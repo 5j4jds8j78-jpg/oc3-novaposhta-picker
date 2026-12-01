@@ -109,10 +109,20 @@ class ControllerExtensionShippingNovaposhta extends Controller {
 		$city_ref = isset($this->request->post['city_ref']) ? (string)$this->request->post['city_ref'] : '';
 		$warehouse_ref = isset($this->request->post['warehouse_ref']) ? (string)$this->request->post['warehouse_ref'] : '';
 
-		$city_name = $this->isRef($city_ref) ? $this->model_extension_shipping_novaposhta->getCityName($city_ref) : '';
-		$warehouse = $this->isRef($warehouse_ref) ? $this->model_extension_shipping_novaposhta->findWarehouse($city_ref, $warehouse_ref) : null;
+		// Limits and cart check first: no directory or API lookups for requests that fail them.
+		$error = $this->guard();
+		$city_name = '';
+		$warehouse = null;
 
-		if ($error = $this->guard()) {
+		if (!$error && $this->isRef($city_ref) && $this->isRef($warehouse_ref)) {
+			$city_name = $this->model_extension_shipping_novaposhta->getCityName($city_ref);
+
+			if ($city_name !== '') {
+				$warehouse = $this->model_extension_shipping_novaposhta->findWarehouse($city_ref, $warehouse_ref);
+			}
+		}
+
+		if ($error) {
 			$json['error'] = $error;
 		} elseif (!$warehouse || $city_name === '') {
 			$json['error'] = $this->language->get('error_warehouse');

@@ -47,7 +47,7 @@ This is a shipping extension for **OpenCart 3.0.x**. It adds a "Nova Poshta" del
 
 ## Installation
 
-1. Build the package: `./build.sh` (or download `novaposhta_picker.ocmod.zip`).
+1. Build the package: `./build.sh` (creates `dist/novaposhta_picker.ocmod.zip`).
 2. Admin → **Extensions → Installer** → upload `novaposhta_picker.ocmod.zip`.
 3. Admin → **Extensions → Modifications** → click **Refresh** (blue button top right).
 4. Admin → **Extensions → Extensions → Shipping** → **Nova Poshta: warehouse picker** → Install → Edit.
